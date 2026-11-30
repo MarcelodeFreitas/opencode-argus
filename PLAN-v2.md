@@ -1,4 +1,4 @@
-﻿# opencode-argus: implementation plan for OpenCode v2
+# opencode-argus: implementation plan for OpenCode v2
 
 Status HUD for OpenCode v2.4.2 (installed). It replaces `PLAN.md`, which targets the v1 API
 (`api.*`, `session_prompt` replacement, `tui.json`). `PLAN.md` stays in the repo as a record.
