@@ -79,16 +79,16 @@ export function toolTarget(input) {
   return key ? clip(input[key], 30) : '';
 }
 
-const isRunning = (status) => status === 'running' || status === 'pending';
+const isRunning = (status) => status === 'running' || status === 'streaming';
 const finite0 = (v) => (Number.isFinite(v) ? v : 0);
 
-// parts: [{ tool, status, input }] in chronological order. Skill and task parts have their own lines.
+// parts: [{ tool, status, input }] in chronological order. Skill and subagent rows have their own lines.
 // Returns running tools (with target) and a Map of finished tool counts.
 export function splitTools(parts) {
   const running = [];
   const done = new Map();
   for (const p of parts) {
-    if (!p || p.tool === 'skill' || p.tool === 'task') continue;
+    if (!p || p.tool === 'skill' || p.tool === 'subagent') continue;
     if (isRunning(p.status)) running.push({ name: p.tool, target: toolTarget(p.input) });
     else done.set(p.tool, (done.get(p.tool) ?? 0) + 1);
   }
@@ -106,15 +106,15 @@ export function skillCounts(parts) {
   return counts;
 }
 
-// Subagent (task) calls in order: every running one, plus the last `max` finished ones.
+// Subagent calls in order: every running one, plus the last `max` finished ones.
 export function agentEntries(parts, max = 4) {
-  const tasks = parts.filter((p) => p?.tool === 'task');
+  const tasks = parts.filter((p) => p?.tool === 'subagent');
   const finished = tasks.filter((p) => !isRunning(p.status)).slice(-max);
   return tasks
     .filter((p) => isRunning(p.status) || finished.includes(p))
     .map((p) => ({
       running: isRunning(p.status),
-      name: typeof p.input?.subagent_type === 'string' ? p.input.subagent_type : '?',
+      name: typeof p.input?.agent === 'string' ? p.input.agent : '?',
       desc: typeof p.input?.description === 'string' ? clip(p.input.description, 40) : '',
     }));
 }
@@ -149,41 +149,21 @@ export function lastRequestParts(tok) {
 
 const DEFAULTS = {
   contextLimit: 200000,
-  barWidth: 18,
-  showTools: true,
-  showMCP: true,
-  showSkills: true,
-  showAgents: true,
-  showTokens: true,
-  showLastRequest: true,
-  refreshMs: 30000,
   placement: 'auto',
 };
 
-function num(v, min, max, allowFloat = false) {
+function num(v, min, max) {
   if (typeof v !== 'number' || !Number.isFinite(v)) return undefined;
   if (v < min || v > max) return undefined;
-  if (!allowFloat && !Number.isInteger(v)) return undefined;
+  if (!Number.isInteger(v)) return undefined;
   return v;
 }
-
-const bool = (v, fallback) => (typeof v === 'boolean' ? v : fallback);
 
 export function readOptions(raw) {
   const raw_ = raw && typeof raw === 'object' ? raw : {};
   const contextLimit = num(raw_.contextLimit, 1, Infinity);
-  const barWidth = num(raw_.barWidth, 4, 60);
-  const refreshMs = num(raw_.refreshMs, 1000, Infinity);
   return {
     contextLimit: contextLimit ?? DEFAULTS.contextLimit,
-    barWidth: barWidth ?? DEFAULTS.barWidth,
-    showTools: bool(raw_.showTools, DEFAULTS.showTools),
-    showMCP: bool(raw_.showMCP, DEFAULTS.showMCP),
-    showSkills: bool(raw_.showSkills, DEFAULTS.showSkills),
-    showAgents: bool(raw_.showAgents, DEFAULTS.showAgents),
-    showTokens: bool(raw_.showTokens, DEFAULTS.showTokens),
-    showLastRequest: bool(raw_.showLastRequest, DEFAULTS.showLastRequest),
-    refreshMs: refreshMs ?? DEFAULTS.refreshMs,
     placement:
       raw_.placement === 'prompt' || raw_.placement === 'sidebar' || raw_.placement === 'auto'
         ? raw_.placement

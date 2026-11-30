@@ -1,13 +1,12 @@
 {
   "name": "opencode-argus",
-  "version": "0.1.0",
-  "description": "Compact status HUD above the OpenCode prompt, made for local models",
+  "version": "0.2.0",
+  "description": "Compact status HUD for OpenCode v2, made for local models",
   "type": "module",
   "license": "MIT",
   "exports": { "./tui": "./src/tui.tsx" },
   "files": ["src", "README.md", "LICENSE", "assets"],
-  "engines": { "opencode": ">=1.18.0" },
+  "engines": { "opencode": ">=2.4.0" },
   "keywords": ["opencode", "opencode-plugin", "tui", "hud"],
-  "scripts": { "test": "node --test" },
-  "devDependencies": { "@opencode-ai/plugin": "1.18.31", "@opentui/solid": "0.4.5" }
+  "scripts": { "test": "node --test test/format.test.js" }
 }

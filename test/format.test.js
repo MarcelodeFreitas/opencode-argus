@@ -86,42 +86,22 @@ test('mcpText', () => {
 });
 
 test('readOptions: invalid values fall back to defaults', () => {
-  const r = readOptions({ contextLimit: 'big', barWidth: 2 });
+  const r = readOptions({ contextLimit: 'big' });
   assert.equal(r.contextLimit, 200000);
-  assert.equal(r.barWidth, 18);
 });
 
 test('readOptions: undefined gives all defaults', () => {
   const r = readOptions(undefined);
   assert.deepEqual(r, {
     contextLimit: 200000,
-    barWidth: 18,
-    showTools: true,
-    showMCP: true,
-    showSkills: true,
-    showAgents: true,
-    showTokens: true,
-    showLastRequest: true,
-    refreshMs: 30000,
     placement: 'auto',
   });
 });
 
 test('readOptions: valid values pass through', () => {
-  const r = readOptions({
-    contextLimit: 32768, barWidth: 10, showTools: false, showMCP: false, showSkills: false,
-    showAgents: false, showTokens: false, showLastRequest: false, refreshMs: 5000, placement: 'auto',
-  });
+  const r = readOptions({ contextLimit: 32768, placement: 'sidebar' });
   assert.equal(r.contextLimit, 32768);
-  assert.equal(r.barWidth, 10);
-  assert.equal(r.showTools, false);
-  assert.equal(r.showMCP, false);
-  assert.equal(r.showSkills, false);
-  assert.equal(r.showAgents, false);
-  assert.equal(r.showTokens, false);
-  assert.equal(r.showLastRequest, false);
-  assert.equal(r.refreshMs, 5000);
-  assert.equal(r.placement, 'auto');
+  assert.equal(r.placement, 'sidebar');
 });
 
 test('readOptions: placement accepts all three values', () => {
@@ -130,22 +110,10 @@ test('readOptions: placement accepts all three values', () => {
   assert.equal(readOptions({ placement: 'sidebar' }).placement, 'sidebar');
 });
 
-test('readOptions: non-boolean show flags fall back to true', () => {
-  const r = readOptions({ showSkills: 'no', showAgents: 0, showTokens: null, showLastRequest: 'yes' });
-  assert.equal(r.showSkills, true);
-  assert.equal(r.showAgents, true);
-  assert.equal(r.showTokens, true);
-  assert.equal(r.showLastRequest, true);
-});
-
 test('readOptions: out-of-range values fall back', () => {
-  assert.equal(readOptions({ barWidth: 61 }).barWidth, 18);
-  assert.equal(readOptions({ barWidth: 4 }).barWidth, 4);
-  assert.equal(readOptions({ refreshMs: 500 }).refreshMs, 30000);
   assert.equal(readOptions({ contextLimit: 0 }).contextLimit, 200000);
   assert.equal(readOptions({ contextLimit: 4096.5 }).contextLimit, 200000);
   assert.equal(readOptions({ placement: 'left' }).placement, 'auto');
-  assert.equal(readOptions({ showTools: 'yes' }).showTools, true);
 });
 
 test('colorFor: thresholds at 70 and 90', () => {
@@ -202,7 +170,7 @@ test('splitTools: running tool with a long path, and finished tools counted', ()
     { tool: 'read', status: 'completed', input: { filePath: 'b.js' } },
     { tool: 'read', status: 'running', input: { filePath: longPath } },
     { tool: 'skill', status: 'completed', input: { name: 'pdf' } },
-    { tool: 'task', status: 'running', input: { subagent_type: 'explore' } },
+    { tool: 'subagent', status: 'running', input: { agent: 'explore' } },
   ]);
   assert.deepEqual(r.running, [{ name: 'read', target: '...' + longPath.slice(-27) }]);
   assert.deepEqual([...r.done], [['read', 2]]);
@@ -212,6 +180,38 @@ test('splitTools: empty input', () => {
   const r = splitTools([]);
   assert.deepEqual(r.running, []);
   assert.equal(r.done.size, 0);
+});
+
+test('splitTools: streaming counts as running, string input gives no target', () => {
+  const r = splitTools([
+    { tool: 'shell', status: 'streaming', input: '{"comm' },
+    { tool: 'shell', status: 'running', input: { command: 'ls -la' } },
+  ]);
+  assert.deepEqual(r.running, [
+    { name: 'shell', target: '' },
+    { name: 'shell', target: 'ls -la' },
+  ]);
+  assert.equal(r.done.size, 0);
+});
+
+test('splitTools: error status counts as finished', () => {
+  const r = splitTools([
+    { tool: 'shell', status: 'error', input: { command: 'ls' } },
+    { tool: 'edit', status: 'completed', input: { path: 'a.js' } },
+  ]);
+  assert.deepEqual(r.running, []);
+  assert.deepEqual([...r.done], [['shell', 1], ['edit', 1]]);
+});
+
+test('agentEntries: streaming subagent counts as running; finished ones keep their agent and desc', () => {
+  const r = agentEntries([
+    { tool: 'subagent', status: 'streaming', input: 'partial-input' },
+    { tool: 'subagent', status: 'completed', input: { agent: 'explore', description: 'find the auth code' } },
+  ]);
+  assert.deepEqual(r.map((e) => e.name), ['?', 'explore']);
+  assert.equal(r[0].running, true);
+  assert.equal(r[1].running, false);
+  assert.equal(r[1].desc, 'find the auth code');
 });
 
 test('skillCounts: skill uses grouped by name', () => {
@@ -229,7 +229,7 @@ test('skillCounts: empty input', () => {
 });
 
 test('agentEntries: running ones always, last 4 finished ones', () => {
-  const task = (i, status) => ({ tool: 'task', status, input: { subagent_type: `t${i}`, description: `job ${i}` } });
+  const task = (i, status) => ({ tool: 'subagent', status, input: { agent: `t${i}`, description: `job ${i}` } });
   const parts = [task(1, 'completed'), task(2, 'completed'), task(3, 'completed'), task(4, 'completed'), task(5, 'completed'), task(6, 'running')];
   const r = agentEntries(parts);
   assert.deepEqual(r.map((e) => e.name), ['t2', 't3', 't4', 't5', 't6']);
@@ -240,7 +240,7 @@ test('agentEntries: running ones always, last 4 finished ones', () => {
 
 test('agentEntries: empty input and missing input fields', () => {
   assert.deepEqual(agentEntries([]), []);
-  assert.deepEqual(agentEntries([{ tool: 'task', status: 'completed', input: {} }]), [
+  assert.deepEqual(agentEntries([{ tool: 'subagent', status: 'completed', input: {} }]), [
     { running: false, name: '?', desc: '' },
   ]);
 });

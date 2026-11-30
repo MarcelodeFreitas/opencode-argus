@@ -1,3 +1,23 @@
+> **SUPERSEDED - OpenCode v2.** This document is the original v1 implementation plan
+> (OpenCode 1.18.31, `api.slots.register`, `session_prompt` replacement, `tui.json`).
+> It is kept as a historical record. Do not read the v1 API claims as current.
+>
+> **Binding plan: PLAN-v2.md** (binary-verified 2026-11-29). It is the binding spec for this repo.
+>
+> What is true now (v2.4.2, per PLAN-v2.md):
+> - Entry is `Plugin.define({ id, setup })` from `@opencode/plugin/tui`; `exports["./tui"]` -> `./src/tui.tsx` (no build step).
+> - The prompt is **never replaced**: the HUD renders via `session.composer.top` (append) and `sidebar.content` (prepend).
+> - `placement: "auto"` (default) detects the sidebar with a per-session counter in setup; the prompt-side HUD hides itself while the sidebar of the same session is mounted.
+> - The HUD reads `context.data` (reactive): `session.get`, `session.message.list`, `location.model.list(session.location)`, `location.mcp.server.list(session.location)`.
+> - v2 tool names: `bash` -> `shell`, `task` -> `subagent` (input `agent`), `skill` takes `id` and activation is its own `type: "skill"` message.
+> - Theme tokens come from `context.theme` (ResolvedTheme): `text.base/muted/faint`, `text.feedback.{info,warning,success,error}.base`.
+> - Registration is `cli.json` (`plugins` array), not `tui.json`; the install route is the hand-written `cli.json` entry, not `opencode plugin <path> -g`.
+> - No devDependencies (types come from the runtime .d.ts files); `npm test` runs the pure helpers; a Babel compile check (host presets) is the syntax gate.
+> - Options kept: `contextLimit` and `placement` (everything else cut per PLAN-v2.md section 9).
+>
+> PLAN-v2.md is the binding spec; this file is kept for historical reference.
+
+
 # opencode-argus: implementation plan
 
 A small OpenCode TUI plugin that shows a status HUD below the prompt. It works with any
